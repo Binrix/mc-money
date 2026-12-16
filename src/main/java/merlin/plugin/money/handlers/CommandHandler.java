@@ -11,13 +11,11 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.persistence.PersistentDataType;
 
-import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.logging.Level;
-import java.util.stream.Collectors;
 
 public class CommandHandler {
     private final static String errorMessage = "Something went wrong executing the command.";
@@ -43,11 +41,6 @@ public class CommandHandler {
 
     public static boolean createNPC(final Player player, final Money plugin, final String[] args) {
         try {
-            if(!player.isOp()) {
-                player.sendMessage( ChatColor.DARK_RED + "You don't have permissions to use this command.");
-                return true;
-            }
-
             final Location location = player.getLocation();
             final NPCType typeOfNPC = NPCType.valueOf(args[0].toUpperCase());
             final String nameOfNPC = args[1];
@@ -79,44 +72,76 @@ public class CommandHandler {
     }
 
     public static boolean addEntity(final Player player, final Money plugin, final String[] args) {
+        if (args.length < 2) {
+            player.sendMessage(ChatColor.RED + "Usage: /coins entity add <mob> <coins>");
+            return true;
+        }
+
         try {
-            if(!player.isOp()) {
-                player.sendMessage(ChatColor.DARK_RED + "You don't have permissions to use this command.");
+            final EntityType entityType = Money.parseMob(args[0]);
+            final float value = parseFloatOrNaN(args[1]);
+
+            if (entityType == null) {
+                player.sendMessage(ChatColor.RED + "The mob doesn't exist.");
+                return true;
             }
 
-            final EntityType entityType = EntityType.valueOf(args[0]);
-            final Float value = Float.valueOf(args[1]);
+            if (!Money.isValidCoinValue(value)) {
+                player.sendMessage(ChatColor.RED + "The value must be a number of 0 or more.");
+                return true;
+            }
 
             plugin.addNewEntity(entityType, value);
-            player.sendMessage("Add entity of type " + ChatColor.DARK_AQUA + entityType + ChatColor.WHITE + " with " + ChatColor.GOLD + value + " Coins.");
+            player.sendMessage("Mob " + ChatColor.DARK_AQUA + entityType + ChatColor.WHITE + " with " + ChatColor.GOLD + Helpers.formatCoins(value) + " Coins" + ChatColor.WHITE + " was added.");
         } catch (Exception exception) {
             player.sendMessage(ChatColor.DARK_RED + "An error occurred adding the entity.");
+            plugin.getLogger().log(Level.WARNING, "Could not add a mob.", exception);
         }
 
         return true;
     }
 
     public static boolean addBlockToValue(final Player player, final Money plugin, final String[] args) {
+        if (args.length < 2) {
+            player.sendMessage(ChatColor.RED + "Usage: /coins blocks add <block> <coins>");
+            return true;
+        }
+
         try {
-            if(!player.isOp()) {
-                player.sendMessage( ChatColor.DARK_RED + "You don't have permissions to use this command.");
+            final Material material = Money.parseBlock(args[0]);
+            final float value = parseFloatOrNaN(args[1]);
+
+            if (material == null) {
+                player.sendMessage(ChatColor.RED + "The block doesn't exist.");
                 return true;
             }
 
-            final Material material = Material.getMaterial(args[0]);
-            final Float value = Float.valueOf(args[1]);
-
-            if (material == null) {
-                player.sendMessage(ChatColor.RED + "The material doesn't exist.");
+            if (!Money.isValidCoinValue(value)) {
+                player.sendMessage(ChatColor.RED + "The value must be a number of 0 or more.");
                 return true;
             }
 
             plugin.addNewBlockToCoins(material, value);
-            player.sendMessage("Block " + ChatColor.DARK_AQUA + material.name() + ChatColor.WHITE + " with " + ChatColor.GOLD + value + ChatColor.WHITE + " was added.");
+            player.sendMessage("Block " + ChatColor.DARK_AQUA + material.name() + ChatColor.WHITE + " with " + ChatColor.GOLD + Helpers.formatCoins(value) + " Coins" + ChatColor.WHITE + " was added.");
         } catch (Exception exception) {
             player.sendMessage(ChatColor.RED + "An error occurred adding the block.");
-            return false;
+            plugin.getLogger().log(Level.WARNING, "Could not add a block.", exception);
         }
+
+        return true;
+    }
+
+    private static float parseFloatOrNaN(final String text) {
+        try {
+            return Float.parseFloat(text);
+        } catch (NumberFormatException exception) {
+            return Float.NaN;
+        }
+    }
+
+    public static boolean reloadSettings(final Player player, final Money plugin, final String[] args) {
+        plugin.reloadSettings();
+        player.sendMessage(ChatColor.GREEN + "Reloaded config.yml with " + plugin.getBlocks().size() + " block and " + plugin.getEntities().size() + " mob values. Details are in the server log.");
 
         return true;
     }
@@ -158,11 +183,9 @@ public class CommandHandler {
             completions.add("job");
             completions.add("blocks");
             completions.add("npc");
-        } else if(args.length == 2 && args[0].equalsIgnoreCase("job")) {
-            for(Profession job : Profession.values()) {
-                completions.add(job.name().toLowerCase());
-            }
-        } else if(args.length == 2 && (args[0].equalsIgnoreCase("blocks") || args[0].equalsIgnoreCase("npc"))) {
+            completions.add("entity");
+            completions.add("reload");
+        } else if(args.length == 2 && (args[0].equalsIgnoreCase("blocks") || args[0].equalsIgnoreCase("npc") || args[0].equalsIgnoreCase("entity"))) {
             completions.add("add");
         } else if(args.length == 3 && args[0].equalsIgnoreCase("npc") && args[1].equalsIgnoreCase("add")) {
             for(NPCType type : NPCType.values()) {

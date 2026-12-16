@@ -6,6 +6,7 @@ import merlin.plugin.money.eventlisteners.HuntingEventsListener;
 import merlin.plugin.money.eventlisteners.MiningEventsListener;
 import merlin.plugin.money.eventlisteners.PlayerEventsListener;
 import merlin.plugin.money.player.PlayerData;
+import merlin.plugin.money.player.PlayerDataStore;
 import merlin.plugin.money.views.BankerView;
 import merlin.plugin.money.views.JobSelectionView;
 import merlin.plugin.money.views.SmithView;
@@ -21,18 +22,20 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.logging.Level;
+import java.util.function.Function;
 
 public final class Money extends JavaPlugin {
-    private Map<UUID, PlayerData> players = new HashMap<>();
+    private static final String BLOCKS_SECTION = "blocks";
+    private static final String OLD_BLOCKS_SECTION = "blocks-to-coins";
+    private static final String MOBS_SECTION = "mobs";
+
     private final Map<Material, Float> blocks = new HashMap<>();
     private final Map<EntityType, Float> entities = new HashMap<>();
-    private final String blocksSection = "blocks";
-    private final String entitySection = "mobs";
-    private final String configurationSection = "config";
     private MoneyConfiguration moneyConfiguration = new MoneyConfiguration();
+    private final PlayerDataStore playerDataStore = new PlayerDataStore(this);
     private final JobSelectionView jobSelectionView = new JobSelectionView(this);
     private final BankerView bankerView = new BankerView(this);
     private final SmithView smithView = new SmithView(this);
@@ -43,12 +46,13 @@ public final class Money extends JavaPlugin {
         ConfigurationSerialization.registerClass(PlayerData.class, "PlayerData");
         ConfigurationSerialization.registerClass(MoneyConfiguration.class, "Configuration");
 
-        loadConfiguration();
-        loadBlocks();
-        loadEntities();
+        saveDefaultConfig();
+        playerDataStore.load();
+        moveOldBlocksSection();
+        loadSettings();
 
-        pm.registerEvents(new MiningEventsListener(this, blocks, moneyConfiguration.wrongJobPenalty, moneyConfiguration.baseEfficiency), this);
-        pm.registerEvents(new HuntingEventsListener(this, entities, moneyConfiguration.wrongJobPenalty, moneyConfiguration.baseEfficiency), this);
+        pm.registerEvents(new MiningEventsListener(this, blocks), this);
+        pm.registerEvents(new HuntingEventsListener(this, entities), this);
         pm.registerEvents(new PlayerEventsListener(this), this);
 
         pm.registerEvents(jobSelectionView, this);
@@ -60,13 +64,10 @@ public final class Money extends JavaPlugin {
             coinsCommand.setExecutor(new CoinsCommand(this));
         }
 
-        players = PlayerDataFile.loadPlayerData(this);
-
         new BukkitRunnable() {
             @Override
             public void run() {
-                saveCoinsData();
-                getLogger().log(Level.INFO, "Data saved.");
+                playerDataStore.save();
             }
         }.runTaskTimer(this, 1200L * 5, 1200L * 5);
     }
@@ -83,133 +84,125 @@ public final class Money extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        saveCoinsData();
+        playerDataStore.save();
     }
 
-    private void loadBlocks() {
-        ConfigurationSection configSection = getConfig().getConfigurationSection(blocksSection);
+    /**
+     * Reads config.yml again, so that changed values apply without a restart. Player data is not affected.
+     */
+    public void reloadSettings() {
+        reloadConfig();
+        loadSettings();
+    }
 
-        if (configSection == null) {
-            getLogger().log(Level.WARNING, "No blocks have been configured.");
+    /**
+     * Fills the existing maps instead of replacing them, because the listeners hold references to them.
+     */
+    private void loadSettings() {
+        moneyConfiguration = MoneyConfiguration.load(getConfig(), getLogger());
+        loadValues(BLOCKS_SECTION, "block", blocks, Money::parseBlock);
+        loadValues(MOBS_SECTION, "mob", entities, Money::parseMob);
+    }
+
+    private <T> void loadValues(final String sectionName, final String kind, final Map<T, Float> target, final Function<String, T> parse) {
+        target.clear();
+
+        final ConfigurationSection section = getConfig().getConfigurationSection(sectionName);
+
+        if (section == null) {
+            getLogger().warning("config.yml has no section '" + sectionName + "', so no " + kind + " gives coins.");
             return;
         }
 
-        for (String material : configSection.getKeys(false)) {
-            try {
-                Object coinsInConfig = configSection.get(material);
+        for (String name : section.getKeys(false)) {
+            final T key = parse.apply(name);
+            final Object value = section.get(name);
 
-                if (coinsInConfig == null) {
-                    continue;
-                }
-
-                Float coins = Float.parseFloat(coinsInConfig.toString());
-                blocks.put(Material.valueOf(material), coins);
-            } catch (Exception exception) {
-                getLogger().log(Level.SEVERE, "Could not parse value of " + material);
+            if (key == null) {
+                getLogger().warning("Skipped '" + name + "' in config.yml: it is not a known " + kind + ".");
+                continue;
             }
+
+            if (!(value instanceof Number) || !isValidCoinValue(((Number) value).floatValue())) {
+                getLogger().warning("Skipped '" + name + "' in config.yml: the value '" + value + "' is not a number of 0 or more.");
+                continue;
+            }
+
+            target.put(key, ((Number) value).floatValue());
         }
 
-        getLogger().log(Level.FINE, "Loaded " + blocks.size() + " blocks.");
+        getLogger().info("Loaded " + target.size() + " " + kind + " values.");
     }
 
-    private void loadEntities() {
-        ConfigurationSection configSection = getConfig().getConfigurationSection(entitySection);
-        if(configSection == null) {
-            getLogger().log(Level.WARNING, "No mobs have been configured.");
+    /**
+     * Versions before dev-1.0 stored the block values in 'blocks-to-coins'.
+     */
+    private void moveOldBlocksSection() {
+        final ConfigurationSection oldSection = getConfig().getConfigurationSection(OLD_BLOCKS_SECTION);
+
+        if (oldSection == null || getConfig().contains(BLOCKS_SECTION, true)) {
             return;
         }
 
-        for(String entity : configSection.getKeys(false)) {
-            try {
-                Object entityCoinsInConfig = configSection.get(entity);
+        getConfig().set(BLOCKS_SECTION, oldSection.getValues(false));
+        getConfig().set(OLD_BLOCKS_SECTION, null);
+        saveConfig();
+        getLogger().info("Moved the block values in config.yml from '" + OLD_BLOCKS_SECTION + "' to '" + BLOCKS_SECTION + "'.");
+    }
 
-                if(entityCoinsInConfig == null) {
-                    continue;
-                }
+    public static Material parseBlock(final String name) {
+        final Material material = Material.matchMaterial(name);
+        return material != null && material.isBlock() ? material : null;
+    }
 
-                Float coins = Float.parseFloat(entityCoinsInConfig.toString());
-                entities.put(EntityType.valueOf(entity), coins);
-            } catch (Exception exception) {
-                getLogger().log(Level.SEVERE, "Could not parse value of " + entity);
-            }
+    public static EntityType parseMob(final String name) {
+        try {
+            final EntityType type = EntityType.valueOf(name.toUpperCase(Locale.ROOT));
+            return type.isAlive() ? type : null;
+        } catch (IllegalArgumentException exception) {
+            return null;
         }
+    }
 
-        getLogger().log(Level.FINE, "Loaded " + entities.size() + " blocks.");
+    public static boolean isValidCoinValue(final float value) {
+        return Float.isFinite(value) && value >= 0;
+    }
+
+    public MoneyConfiguration getMoneyConfiguration() {
+        return moneyConfiguration;
     }
 
     public Map<Material, Float> getBlocks() {
         return blocks;
     }
 
+    public Map<EntityType, Float> getEntities() {
+        return entities;
+    }
+
     public PlayerData getPlayerData(final Player player) {
-        return players.getOrDefault(player.getUniqueId(), new PlayerData());
-    }
-
-    public void updatePlayerData(final Player player, final PlayerData playerData) {
-        players.put(player.getUniqueId(), playerData);
-    }
-
-    public void addNewEntity(final EntityType type, final Float value) {
-        entities.put(type, value);
-        saveEntityCoinsData();
+        return playerDataStore.get(player.getUniqueId());
     }
 
     public void addNewBlockToCoins(final Material material, final Float value) {
-        blocks.put(material, value);
-        saveBlocksToCoinsData();
+        setValueInConfig(BLOCKS_SECTION + "." + material.name(), value);
+    }
+
+    public void addNewEntity(final EntityType type, final Float value) {
+        setValueInConfig(MOBS_SECTION + "." + type.name(), value);
+    }
+
+    /**
+     * Reads config.yml before changing it, so that edits made to the file meanwhile are kept.
+     */
+    private void setValueInConfig(final String path, final Float value) {
+        reloadConfig();
+        getConfig().set(path, value);
+        saveConfig();
+        loadSettings();
     }
 
     public Map<UUID, PlayerData> getPlayersCoins() {
-        return players;
-    }
-
-    public boolean isPlayerInList(UUID playerUuid) {
-        return players.containsKey(playerUuid);
-    }
-
-    private void loadConfiguration() {
-        if(getConfig().contains(configurationSection)) {
-            moneyConfiguration = getConfig().getObject(configurationSection, MoneyConfiguration.class);
-            getLogger().log(Level.INFO, "Configuration was loaded.");
-        } else {
-            getLogger().log(Level.INFO, "Configuration doesn't exist, created defaults...");
-            moneyConfiguration = new MoneyConfiguration();
-        }
-    }
-
-    private void saveConfiguration() {
-        getConfig().set(configurationSection, moneyConfiguration);
-        saveConfig();
-    }
-
-    private void saveBlocksToCoinsData() {
-        if (getConfig().contains(blocksSection)) {
-            getConfig().set(blocksSection, null);
-        }
-
-        ConfigurationSection configurationSection = getConfig().createSection(blocksSection);
-
-        for(Map.Entry<Material, Float> entry : blocks.entrySet()) {
-            configurationSection.set(entry.getKey().toString(), entry.getValue());
-        }
-        saveConfig();
-    }
-
-    private void saveEntityCoinsData() {
-        if(getConfig().contains(entitySection)) {
-            getConfig().set(entitySection, null);
-        }
-
-        ConfigurationSection configSection = getConfig().createSection(entitySection);
-
-        for(Map.Entry<EntityType, Float> entry : entities.entrySet()) {
-            configSection.set(entry.getKey().toString(), entry.getValue());
-        }
-        saveConfig();
-    }
-
-    private void saveCoinsData () {
-        PlayerDataFile.savePlayerData(this, players);
-        saveConfiguration();
+        return playerDataStore.getAll();
     }
 }

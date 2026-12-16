@@ -1,11 +1,11 @@
 package merlin.plugin.money.player;
 
+import merlin.plugin.money.Helpers;
 import merlin.plugin.money.SetMethodReturn;
 import merlin.plugin.money.SetResult;
+import merlin.plugin.money.configuration.MoneyConfiguration;
 import org.bukkit.ChatColor;
 import org.bukkit.configuration.serialization.ConfigurationSerializable;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.ItemType;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -14,8 +14,6 @@ public class PlayerData implements ConfigurationSerializable, IPlayerData {
     private Float coinsInWallet;
     private Float coinsInAccount;
     private Profession profession;
-
-//    public Map<ItemStack, Float> itemsToRepair
 
     public PlayerData(final Float coinsInWallet, final Float coinsInAccount, final Profession profession) {
         this.coinsInWallet = coinsInWallet;
@@ -26,7 +24,6 @@ public class PlayerData implements ConfigurationSerializable, IPlayerData {
     public PlayerData() {
         this(0f, 0f, Profession.NONE);
     }
-
 
     public Profession getProfession() {
         return profession;
@@ -49,26 +46,29 @@ public class PlayerData implements ConfigurationSerializable, IPlayerData {
         coinsInWallet = 0f;
     }
 
-    public SetMethodReturn setProfession(final Profession newProfession) {
-        float costsForProfessionChange = 0f;
+    public float getProfessionChangeCost(final MoneyConfiguration configuration) {
+        return profession == Profession.NONE ? configuration.costsForApplyingFirstTime : configuration.costsForChangingJob;
+    }
 
-        if (profession == Profession.NONE) {
-            costsForProfessionChange = 500f;
-        } else {
-            if(profession == newProfession) {
-                return new SetMethodReturn(ChatColor.DARK_RED + "You already have the profession.", SetResult.FAILURE);
-            }
-            costsForProfessionChange = 10_000f;
+    public SetMethodReturn setProfession(final Profession newProfession, final MoneyConfiguration configuration) {
+        if(newProfession == null || newProfession == Profession.NONE) {
+            return new SetMethodReturn(ChatColor.DARK_RED + "This profession cannot be chosen.", SetResult.FAILURE);
+        }
+
+        if(profession == newProfession) {
+            return new SetMethodReturn(ChatColor.GRAY + "You already have the profession " + ChatColor.DARK_AQUA + newProfession + ChatColor.GRAY + ".", SetResult.FAILURE);
+        }
+
+        final float cost = getProfessionChangeCost(configuration);
+
+        if(!removeCoins(cost)) {
+            return new SetMethodReturn(ChatColor.DARK_RED + "You need " + Helpers.formatCoins(cost) + " Coins in your wallet to change your profession to " + newProfession + ".", SetResult.FAILURE);
         }
 
         final Profession oldProfession = profession;
-        if(removeCoins(costsForProfessionChange)) {
-            profession = newProfession;
-            return new SetMethodReturn("You updated your profession from " + ChatColor.DARK_AQUA + oldProfession + ChatColor.WHITE + " to " + ChatColor.DARK_AQUA + profession, SetResult.SUCCESS);
-        } else {
-            return new SetMethodReturn("You don't have enough Coins to change your profession " + ChatColor.DARK_AQUA + oldProfession + ChatColor.WHITE + " to " + ChatColor.DARK_AQUA + newProfession, SetResult.FAILURE);
-        }
+        profession = newProfession;
 
+        return new SetMethodReturn("You updated your profession from " + ChatColor.DARK_AQUA + oldProfession + ChatColor.WHITE + " to " + ChatColor.DARK_AQUA + newProfession + ChatColor.WHITE + " for " + ChatColor.GOLD + Helpers.formatCoins(cost) + " Coins" + ChatColor.WHITE + ".", SetResult.SUCCESS);
     }
 
     public boolean depositCoins(final Float coinsToDeposit) {
@@ -116,11 +116,33 @@ public class PlayerData implements ConfigurationSerializable, IPlayerData {
         return data;
     }
 
+    /**
+     * Also reads the keys coinsWallet and coinsAccount, which versions before players.yml used.
+     * @throws IllegalArgumentException If a value is missing or invalid.
+     */
     public static PlayerData deserialize(Map<String, Object> map) {
-        final Float coinsWallet = ((Number) map.get("wallet")).floatValue();
-        final Float coinsAccount = ((Number) map.get("account")).floatValue();
-        Profession profession = Profession.valueOf((String) map.get("profession"));
+        final float coinsInWallet = readCoins(map, "wallet", "coinsWallet");
+        final float coinsInAccount = readCoins(map, "account", "coinsAccount");
+        final Object profession = map.get("profession");
 
-        return new PlayerData(coinsWallet, coinsAccount, profession);
+        if (!(profession instanceof String)) {
+            throw new IllegalArgumentException("'profession' is missing");
+        }
+
+        try {
+            return new PlayerData(coinsInWallet, coinsInAccount, Profession.valueOf((String) profession));
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException("'profession' has the unknown value '" + profession + "'");
+        }
+    }
+
+    private static float readCoins(final Map<String, Object> map, final String key, final String oldKey) {
+        final Object value = map.containsKey(key) ? map.get(key) : map.get(oldKey);
+
+        if (!(value instanceof Number) || !Float.isFinite(((Number) value).floatValue())) {
+            throw new IllegalArgumentException("'" + key + "' is missing or not a number");
+        }
+
+        return ((Number) value).floatValue();
     }
 }

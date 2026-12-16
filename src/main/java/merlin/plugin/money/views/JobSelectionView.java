@@ -1,12 +1,13 @@
 package merlin.plugin.money.views;
 
+import merlin.plugin.money.Helpers;
 import merlin.plugin.money.Money;
 import merlin.plugin.money.SetMethodReturn;
 import merlin.plugin.money.SetResult;
+import merlin.plugin.money.configuration.MoneyConfiguration;
 import merlin.plugin.money.player.PlayerData;
 import merlin.plugin.money.player.Profession;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
@@ -25,13 +26,13 @@ public class JobSelectionView implements Listener {
     private final Money money;
 
     public JobSelectionView(final Money money) {
-        inventory = Bukkit.createInventory(null, 9, "Shop");
+        inventory = Bukkit.createInventory(null, 9, "Profession");
         this.money = money;
-        initializeItems();
     }
 
     public void initializeItems() {
-        inventory.setItem(0, createItem(Material.OAK_SIGN, "INFO", "If you don't have a profession the fee will be 500 Coins.", "Otherwise you have to pay 10'000 Coins to change your profession."));
+        final MoneyConfiguration configuration = money.getMoneyConfiguration();
+        inventory.setItem(0, createItem(Material.OAK_SIGN, "INFO", "If you don't have a profession the fee will be " + Helpers.formatCoins(configuration.costsForApplyingFirstTime) + " Coins.", "Otherwise you have to pay " + Helpers.formatCoins(configuration.costsForChangingJob) + " Coins to change your profession."));
         inventory.setItem(1, createItem(Material.NETHERITE_PICKAXE, Profession.MINER.name(), "§aEarn money by farming ores."));
         inventory.setItem(2, createItem(Material.NETHERITE_HOE, Profession.FARMER.name(), "§aEarn money by harvesting."));
     }
@@ -50,6 +51,7 @@ public class JobSelectionView implements Listener {
     }
 
     public void openJobSelectionView(final HumanEntity entity) {
+        initializeItems();
         entity.openInventory(inventory);
     }
 
@@ -63,38 +65,48 @@ public class JobSelectionView implements Listener {
 
         if(clickedItem == null || clickedItem.getType().isAir()) return;
 
+        final Profession profession = getProfessionOfItem(clickedItem);
+
+        if(profession == null) return;
+
         final Player player = (Player)clickEvent.getWhoClicked();
 
-        changeProfession(player, clickedItem.getItemMeta());
+        changeProfession(player, profession);
 
         player.closeInventory();
     }
 
-    private void changeProfession(Player player, ItemMeta meta) {
-        try {
-            if(meta != null) {
-                Profession profession = Profession.valueOf(meta.getDisplayName().toUpperCase());
-                PlayerData playerData = money.getPlayerData(player);
+    private Profession getProfessionOfItem(final ItemStack item) {
+        final ItemMeta meta = item.getItemMeta();
 
-                SetMethodReturn result = playerData.setProfession(profession);
-                player.sendMessage(result.message);
+        if(meta == null) return null;
 
-                if(result.result == SetResult.SUCCESS) {
-                    ItemStack jobLabel = new ItemStack(Material.NAME_TAG, 1);
-                    ItemMeta jobLabelMeta = jobLabel.getItemMeta();
-
-                    if(jobLabelMeta != null) {
-                        jobLabelMeta.setDisplayName("Your profession: " + profession);
-                        jobLabel.setItemMeta(jobLabelMeta);
-                    }
-
-                    Inventory playerInventory = player.getInventory();
-                    playerInventory.addItem(jobLabel);
-                }
+        for(Profession profession : Profession.values()) {
+            if(profession != Profession.NONE && profession.name().equals(meta.getDisplayName())) {
+                return profession;
             }
-        } catch (Exception exception) {
-            player.sendMessage(ChatColor.DARK_RED + "Error");
         }
+
+        return null;
+    }
+
+    private void changeProfession(final Player player, final Profession profession) {
+        final PlayerData playerData = money.getPlayerData(player);
+
+        final SetMethodReturn result = playerData.setProfession(profession, money.getMoneyConfiguration());
+        player.sendMessage(result.message);
+
+        if(result.result != SetResult.SUCCESS) return;
+
+        final ItemStack jobLabel = new ItemStack(Material.NAME_TAG, 1);
+        final ItemMeta jobLabelMeta = jobLabel.getItemMeta();
+
+        if(jobLabelMeta != null) {
+            jobLabelMeta.setDisplayName("Your profession: " + profession);
+            jobLabel.setItemMeta(jobLabelMeta);
+        }
+
+        player.getInventory().addItem(jobLabel);
     }
 
     @EventHandler

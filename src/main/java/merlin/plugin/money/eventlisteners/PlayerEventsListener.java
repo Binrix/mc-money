@@ -2,7 +2,6 @@ package merlin.plugin.money.eventlisteners;
 
 import merlin.plugin.money.Money;
 import merlin.plugin.money.npcs.NPCType;
-import merlin.plugin.money.player.PlayerData;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -11,7 +10,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
@@ -24,16 +22,8 @@ public class PlayerEventsListener implements Listener {
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
-        Player player = event.getPlayer();
-
-        if(!plugin.isPlayerInList(player.getUniqueId())) {
-            plugin.updatePlayerData(player, new PlayerData());
-        }
-    }
-
-    @EventHandler
-    public void onPlayerLeave(PlayerQuitEvent event) {
-        plugin.saveConfig();
+        // Registers new players so they show up on the scoreboard.
+        plugin.getPlayerData(event.getPlayer());
     }
 
     @EventHandler

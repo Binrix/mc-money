@@ -10,20 +10,41 @@ load: POSTWORLD
 commands:
   coins:
     description: Zeigt Befehle des Money-Plugins
-    usage: /<command> [scoreboard]
-    permissions:
-      money.commands.coins.blocks.*:
-        description: Allows you to add blocks.
-        default: op
-      money.commands.coins.scoreboard:
-        description: Allows you to use the scoreboard.
-        default: true
-      money.commands.coins.balance:
-        description: Allows you to see your balance.
-        default: true
-      money.commands.coins.blocks:
-        description: Allows you to see the blocks and how much coins they give you.
-        default: true
-      money.commands.npc.*:
-        description: Allows you to use the npc commands.
-        default: op
+    usage: /<command> [balance|scoreboard|job|blocks|entity|npc|reload]
+
+permissions:
+  money.commands.coins.balance:
+    description: Allows you to see your balance.
+    default: true
+  money.commands.coins.scoreboard:
+    description: Allows you to use the scoreboard.
+    default: true
+  money.commands.coins.job:
+    description: Allows you to see your profession.
+    default: true
+  money.commands.coins.blocks:
+    description: Allows you to see the blocks and how much coins they give you.
+    default: true
+  money.commands.coins.blocks.add:
+    description: Allows you to add blocks.
+    default: op
+  money.commands.coins.blocks.*:
+    description: Allows you to see and add blocks.
+    default: op
+    children:
+      money.commands.coins.blocks: true
+      money.commands.coins.blocks.add: true
+  money.commands.coins.entity.add:
+    description: Allows you to add mobs that give coins.
+    default: op
+  money.commands.coins.reload:
+    description: Allows you to reload config.yml.
+    default: op
+  money.commands.npc.add:
+    description: Allows you to create NPCs.
+    default: op
+  money.commands.npc.*:
+    description: Allows you to use the npc commands.
+    default: op
+    children:
+      money.commands.npc.add: true

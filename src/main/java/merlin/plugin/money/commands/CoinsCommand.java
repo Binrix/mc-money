@@ -14,17 +14,24 @@ import java.util.*;
 public class CoinsCommand implements CommandExecutor, TabCompleter {
     private final Money plugin;
     private final Map<String, ISubCommand> subCommands = new HashMap<>();
+    private final Map<String, String> permissions = new HashMap<>();
 
     public CoinsCommand(Money plugin) {
-        subCommands.put("balance", CommandHandler::showPlayerBalance);
-        subCommands.put("scoreboard", CommandHandler::showScoreboard);
-        subCommands.put("blocks", CommandHandler::showBlockValues);
-        subCommands.put("blocks.add", CommandHandler::addBlockToValue);
-        subCommands.put("job", CommandHandler::showPlayerProfession);
-        subCommands.put("npc.add", CommandHandler::createNPC);
-        subCommands.put("entity.add", CommandHandler::addEntity);
+        register("balance", "money.commands.coins.balance", CommandHandler::showPlayerBalance);
+        register("scoreboard", "money.commands.coins.scoreboard", CommandHandler::showScoreboard);
+        register("blocks", "money.commands.coins.blocks", CommandHandler::showBlockValues);
+        register("blocks.add", "money.commands.coins.blocks.add", CommandHandler::addBlockToValue);
+        register("job", "money.commands.coins.job", CommandHandler::showPlayerProfession);
+        register("npc.add", "money.commands.npc.add", CommandHandler::createNPC);
+        register("entity.add", "money.commands.coins.entity.add", CommandHandler::addEntity);
+        register("reload", "money.commands.coins.reload", CommandHandler::reloadSettings);
 
         this.plugin = plugin;
+    }
+
+    private void register(final String key, final String permission, final ISubCommand subCommand) {
+        subCommands.put(key, subCommand);
+        permissions.put(key, permission);
     }
 
     @Override
@@ -45,6 +52,11 @@ public class CoinsCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
 
+            if(!player.hasPermission(cmdWithArgs.permission)) {
+                player.sendMessage(ChatColor.DARK_RED + "You don't have permissions to use this command.");
+                return true;
+            }
+
             return cmdWithArgs.subCommand.execute(player, plugin, cmdWithArgs.parameters);
         } catch (Exception exception) {
             sender.sendMessage(ChatColor.DARK_RED + "Something went wrong executing the command.");
@@ -57,27 +69,21 @@ public class CoinsCommand implements CommandExecutor, TabCompleter {
         return CommandHandler.getAutoCompletion(args);
     }
 
-    /**
-     * Helper method to get the potential command with parameters.
-     * @param args Parts of the command.
-     * @return The command with parameters.
-     */
     private CommandWithParameters getPotentialCommandWithParameters(String[] args) {
-        ISubCommand subCommand = null;
-        String[] parameterForCommand = new String[0];
         String potentialKey;
 
         for(int i = args.length; i > 0; i--) {
-            potentialKey = String.join(".", Arrays.copyOfRange(args, 0, i));
-            parameterForCommand = Arrays.copyOfRange(args, i, args.length);
+            potentialKey = String.join(".", Arrays.copyOfRange(args, 0, i)).toLowerCase();
 
             if(subCommands.containsKey(potentialKey)) {
-                subCommand = subCommands.get(potentialKey);
-                break;
+                return new CommandWithParameters(
+                        subCommands.get(potentialKey),
+                        permissions.get(potentialKey),
+                        Arrays.copyOfRange(args, i, args.length));
             }
         }
 
-        return new CommandWithParameters(subCommand, parameterForCommand);
+        return new CommandWithParameters(null, null, new String[0]);
     }
 
 }

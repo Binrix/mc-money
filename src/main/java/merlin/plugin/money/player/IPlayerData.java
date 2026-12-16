@@ -1,6 +1,7 @@
 package merlin.plugin.money.player;
 
 import merlin.plugin.money.SetMethodReturn;
+import merlin.plugin.money.configuration.MoneyConfiguration;
 
 /**
  * Holds the information about the player and provides useful functions.
@@ -31,11 +32,20 @@ public interface IPlayerData {
     Profession getProfession();
 
     /**
-     * Sets a profession for the player.
+     * Returns what the next profession change costs: a lower fee for the first profession,
+     * a higher one for changing an existing profession.
+     * @param configuration The configuration holding the fees.
+     * @return The cost in coins, paid from the wallet.
+     */
+    float getProfessionChangeCost(final MoneyConfiguration configuration);
+
+    /**
+     * Sets a profession for the player and takes the fee from the wallet.
      * @param newProfession The new profession to be set.
+     * @param configuration The configuration holding the fees.
      * @return Return object with message and result, if it was a success or a failure.
      */
-    SetMethodReturn setProfession(final Profession newProfession);
+    SetMethodReturn setProfession(final Profession newProfession, final MoneyConfiguration configuration);
 
     /**
      * Adds an amount of coins to the account and removes it from the wallet.

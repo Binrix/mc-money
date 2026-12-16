@@ -11,9 +11,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.Damageable;
@@ -23,15 +23,30 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class SmithView implements Listener  {
-    private final Inventory inventory;
     private final Money plugin;
 
+    /**
+     * Marks the inventories of this view. Each player gets an own inventory,
+     * because its content shows the items of that player.
+     */
+    private static final class SmithInventoryHolder implements InventoryHolder {
+        private Inventory inventory;
+
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
+    }
+
     public SmithView(final Money plugin) {
-        inventory = Bukkit.createInventory(null, 9, "Repair");
         this.plugin = plugin;
     }
 
     public void openSmithView(final HumanEntity entity) {
+        final SmithInventoryHolder holder = new SmithInventoryHolder();
+        final Inventory inventory = Bukkit.createInventory(holder, 9, "Repair");
+        holder.inventory = inventory;
+
         PlayerInventory playersInventory = entity.getInventory();
 
         for(int i = 0; i < 9; i++) {
@@ -65,9 +80,11 @@ public class SmithView implements Listener  {
 
     @EventHandler
     public void onInventoryClick(final InventoryClickEvent clickEvent) {
-        if(!clickEvent.getInventory().equals(inventory)) return;
+        if(!isSmithInventory(clickEvent.getInventory())) return;
 
         clickEvent.setCancelled(true);
+
+        if(clickEvent.getClickedInventory() != clickEvent.getInventory()) return;
 
         final ItemStack clickedItem = clickEvent.getCurrentItem();
         final HumanEntity player = clickEvent.getWhoClicked();
@@ -99,18 +116,13 @@ public class SmithView implements Listener  {
 
     @EventHandler
     public void onInventoryDrag(final InventoryDragEvent dragEvent) {
-        if(dragEvent.getInventory().equals(inventory)) {
+        if(isSmithInventory(dragEvent.getInventory())) {
             dragEvent.setCancelled(true);
         }
     }
 
-    @EventHandler
-    public void onCloseInventory(InventoryCloseEvent closeEvent) {
-        if(!closeEvent.getInventory().equals(inventory)) return;
-
-        for(ItemStack item : inventory.getContents()) {
-            inventory.remove(item);
-        }
+    private static boolean isSmithInventory(final Inventory inventory) {
+        return inventory.getHolder() instanceof SmithInventoryHolder;
     }
 
     private float getCostsForRepair(ItemStack item, Damageable damageable) {
@@ -118,19 +130,5 @@ public class SmithView implements Listener  {
         float calcFactor = calcFactorBasis + ((float)item.getType().getMaxDurability() / 1000f);
 
         return  calcFactor * damageable.getDamage();
-    }
-
-    private boolean isItemPickaxeType(Material type) {
-        switch(type) {
-            case WOODEN_PICKAXE:
-            case STONE_PICKAXE:
-            case IRON_PICKAXE:
-            case GOLDEN_PICKAXE:
-            case DIAMOND_PICKAXE:
-            case NETHERITE_PICKAXE:
-                return true;
-            default:
-                return false;
-        }
     }
 }
