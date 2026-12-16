@@ -1,7 +1,7 @@
 name: money
 version: '${project.version}'
 main: merlin.plugin.money.Money
-api-version: '1.21'
+api-version: '${minecraftVersion}'
 authors: [ Merlin ]
 description: Money is a plugin for Minecraft that introduces an economic system.
 

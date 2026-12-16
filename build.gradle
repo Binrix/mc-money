@@ -1,0 +1,42 @@
+// gradlew build      -> plugin jar in build/libs
+// gradlew runServer  -> builds the plugin and starts a Paper test server with it in run/
+//                       (the first start downloads Paper and stops until eula=true is set in run/eula.txt)
+plugins {
+	id 'java'
+	id 'xyz.jpenilla.run-paper' version '3.1.0'
+}
+
+group = 'merlin.plugin'
+version = '1.0-SNAPSHOT'
+
+repositories {
+	mavenCentral()
+	maven {
+		name = 'Spigot'
+		url = 'https://hub.spigotmc.org/nexus/content/repositories/snapshots/'
+	}
+}
+
+dependencies {
+	compileOnly "org.spigotmc:spigot-api:${minecraftVersion}-R0.1-SNAPSHOT"
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	// Servers for Minecraft 26.x run on Java 25 at least.
+	options.release = 25
+}
+
+processResources {
+	// plugin.yml takes its version and api-version from here.
+	inputs.property 'version', project.version
+	inputs.property 'minecraftVersion', minecraftVersion
+	filteringCharset = 'UTF-8'
+	filesMatching('plugin.yml') {
+		expand project: project, minecraftVersion: minecraftVersion
+	}
+}
+
+tasks.named('runServer') {
+	minecraftVersion(providers.gradleProperty('minecraftVersion').get())
+}
