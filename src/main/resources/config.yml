@@ -25,3 +25,34 @@ blocks:
   DEEPSLATE_DIAMOND_ORE: 100
 
 mobs: {}
+
+# Items the smith sells and their price in coins. Possible are swords, pickaxes, axes, shovels and armor
+# of IRON, GOLDEN, DIAMOND or NETHERITE. Without this section the smith sells iron, gold and diamond gear.
+# The prices below are a full repair times 1.25, so that repairing stays cheaper than buying new.
+smith:
+  offers:
+    IRON_SWORD: 390
+    IRON_PICKAXE: 390
+    IRON_AXE: 390
+    IRON_SHOVEL: 390
+    IRON_HELMET: 240
+    IRON_CHESTPLATE: 370
+    IRON_LEGGINGS: 340
+    IRON_BOOTS: 290
+    GOLDEN_SWORD: 40
+    GOLDEN_PICKAXE: 40
+    GOLDEN_AXE: 40
+    GOLDEN_SHOVEL: 40
+    GOLDEN_HELMET: 100
+    GOLDEN_CHESTPLATE: 160
+    GOLDEN_LEGGINGS: 150
+    GOLDEN_BOOTS: 120
+    DIAMOND_SWORD: 5000
+    DIAMOND_PICKAXE: 5000
+    DIAMOND_AXE: 5000
+    DIAMOND_SHOVEL: 5000
+    DIAMOND_HELMET: 620
+    DIAMOND_CHESTPLATE: 1010
+    DIAMOND_LEGGINGS: 930
+    DIAMOND_BOOTS: 770
+    # NETHERITE_PICKAXE: 7690

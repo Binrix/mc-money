@@ -3,6 +3,7 @@ package merlin.plugin.money;
 import merlin.plugin.money.commands.CoinsCommand;
 import merlin.plugin.money.commands.Permissions;
 import merlin.plugin.money.configuration.MoneyConfiguration;
+import merlin.plugin.money.configuration.SmithConfiguration;
 import merlin.plugin.money.eventlisteners.HuntingEventsListener;
 import merlin.plugin.money.eventlisteners.MiningEventsListener;
 import merlin.plugin.money.eventlisteners.PlayerEventsListener;
@@ -36,6 +37,7 @@ public final class Money extends JavaPlugin {
     private final Map<Material, Double> blocks = new HashMap<>();
     private final Map<EntityType, Double> entities = new HashMap<>();
     private MoneyConfiguration moneyConfiguration = new MoneyConfiguration();
+    private SmithConfiguration smithConfiguration = SmithConfiguration.defaults();
     private final PlayerDataStore playerDataStore = new PlayerDataStore(this);
     private final JobSelectionView jobSelectionView = new JobSelectionView(this);
     private final BankerView bankerView = new BankerView(this);
@@ -105,6 +107,7 @@ public final class Money extends JavaPlugin {
      */
     private void loadSettings() {
         moneyConfiguration = MoneyConfiguration.load(getConfig(), getLogger());
+        smithConfiguration = SmithConfiguration.load(getConfig(), getLogger());
         loadValues(BLOCKS_SECTION, "block", blocks, Money::parseBlock);
         loadValues(MOBS_SECTION, "mob", entities, Money::parseMob);
     }
@@ -175,6 +178,10 @@ public final class Money extends JavaPlugin {
 
     public MoneyConfiguration getMoneyConfiguration() {
         return moneyConfiguration;
+    }
+
+    public SmithConfiguration getSmithConfiguration() {
+        return smithConfiguration;
     }
 
     public Map<Material, Double> getBlocks() {
