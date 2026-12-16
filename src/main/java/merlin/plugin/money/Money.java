@@ -1,6 +1,7 @@
 package merlin.plugin.money;
 
 import merlin.plugin.money.commands.CoinsCommand;
+import merlin.plugin.money.commands.Permissions;
 import merlin.plugin.money.configuration.MoneyConfiguration;
 import merlin.plugin.money.eventlisteners.HuntingEventsListener;
 import merlin.plugin.money.eventlisteners.MiningEventsListener;
@@ -32,8 +33,8 @@ public final class Money extends JavaPlugin {
     private static final String OLD_BLOCKS_SECTION = "blocks-to-coins";
     private static final String MOBS_SECTION = "mobs";
 
-    private final Map<Material, Float> blocks = new HashMap<>();
-    private final Map<EntityType, Float> entities = new HashMap<>();
+    private final Map<Material, Double> blocks = new HashMap<>();
+    private final Map<EntityType, Double> entities = new HashMap<>();
     private MoneyConfiguration moneyConfiguration = new MoneyConfiguration();
     private final PlayerDataStore playerDataStore = new PlayerDataStore(this);
     private final JobSelectionView jobSelectionView = new JobSelectionView(this);
@@ -62,6 +63,10 @@ public final class Money extends JavaPlugin {
         PluginCommand coinsCommand = this.getCommand("coins");
         if (coinsCommand != null) {
             coinsCommand.setExecutor(new CoinsCommand(this));
+        }
+
+        for (String permission : Permissions.findUndeclared(getDescription())) {
+            getLogger().warning("The permission " + permission + " is used but not declared in plugin.yml, so only operators have it.");
         }
 
         new BukkitRunnable() {
@@ -104,7 +109,7 @@ public final class Money extends JavaPlugin {
         loadValues(MOBS_SECTION, "mob", entities, Money::parseMob);
     }
 
-    private <T> void loadValues(final String sectionName, final String kind, final Map<T, Float> target, final Function<String, T> parse) {
+    private <T> void loadValues(final String sectionName, final String kind, final Map<T, Double> target, final Function<String, T> parse) {
         target.clear();
 
         final ConfigurationSection section = getConfig().getConfigurationSection(sectionName);
@@ -123,12 +128,12 @@ public final class Money extends JavaPlugin {
                 continue;
             }
 
-            if (!(value instanceof Number) || !isValidCoinValue(((Number) value).floatValue())) {
+            if (!(value instanceof Number) || !isValidCoinValue(((Number) value).doubleValue())) {
                 getLogger().warning("Skipped '" + name + "' in config.yml: the value '" + value + "' is not a number of 0 or more.");
                 continue;
             }
 
-            target.put(key, ((Number) value).floatValue());
+            target.put(key, ((Number) value).doubleValue());
         }
 
         getLogger().info("Loaded " + target.size() + " " + kind + " values.");
@@ -164,19 +169,19 @@ public final class Money extends JavaPlugin {
         }
     }
 
-    public static boolean isValidCoinValue(final float value) {
-        return Float.isFinite(value) && value >= 0;
+    public static boolean isValidCoinValue(final double value) {
+        return Double.isFinite(value) && value >= 0;
     }
 
     public MoneyConfiguration getMoneyConfiguration() {
         return moneyConfiguration;
     }
 
-    public Map<Material, Float> getBlocks() {
+    public Map<Material, Double> getBlocks() {
         return blocks;
     }
 
-    public Map<EntityType, Float> getEntities() {
+    public Map<EntityType, Double> getEntities() {
         return entities;
     }
 
@@ -184,18 +189,18 @@ public final class Money extends JavaPlugin {
         return playerDataStore.get(player.getUniqueId());
     }
 
-    public void addNewBlockToCoins(final Material material, final Float value) {
+    public void addNewBlockToCoins(final Material material, final double value) {
         setValueInConfig(BLOCKS_SECTION + "." + material.name(), value);
     }
 
-    public void addNewEntity(final EntityType type, final Float value) {
+    public void addNewEntity(final EntityType type, final double value) {
         setValueInConfig(MOBS_SECTION + "." + type.name(), value);
     }
 
     /**
      * Reads config.yml before changing it, so that edits made to the file meanwhile are kept.
      */
-    private void setValueInConfig(final String path, final Float value) {
+    private void setValueInConfig(final String path, final double value) {
         reloadConfig();
         getConfig().set(path, value);
         saveConfig();

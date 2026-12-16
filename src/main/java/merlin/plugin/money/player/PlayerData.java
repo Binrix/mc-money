@@ -11,25 +11,25 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class PlayerData implements ConfigurationSerializable, IPlayerData {
-    private Float coinsInWallet;
-    private Float coinsInAccount;
+    private double coinsInWallet;
+    private double coinsInAccount;
     private Profession profession;
 
-    public PlayerData(final Float coinsInWallet, final Float coinsInAccount, final Profession profession) {
+    public PlayerData(final double coinsInWallet, final double coinsInAccount, final Profession profession) {
         this.coinsInWallet = coinsInWallet;
         this.coinsInAccount = coinsInAccount;
         this.profession = profession;
     }
 
     public PlayerData() {
-        this(0f, 0f, Profession.NONE);
+        this(0, 0, Profession.NONE);
     }
 
     public Profession getProfession() {
         return profession;
     }
 
-    public boolean removeCoins(final Float coinsToRemove) {
+    public boolean removeCoins(final double coinsToRemove) {
         if(coinsInWallet < coinsToRemove) {
             return false;
         }
@@ -38,15 +38,15 @@ public class PlayerData implements ConfigurationSerializable, IPlayerData {
         return true;
     }
 
-    public void addCoins(final Float coinsToAdd) {
+    public void addCoins(final double coinsToAdd) {
         coinsInWallet += coinsToAdd;
     }
 
     public void loseCoinsInWallet() {
-        coinsInWallet = 0f;
+        coinsInWallet = 0;
     }
 
-    public float getProfessionChangeCost(final MoneyConfiguration configuration) {
+    public double getProfessionChangeCost(final MoneyConfiguration configuration) {
         return profession == Profession.NONE ? configuration.costsForApplyingFirstTime : configuration.costsForChangingJob;
     }
 
@@ -59,7 +59,7 @@ public class PlayerData implements ConfigurationSerializable, IPlayerData {
             return new SetMethodReturn(ChatColor.GRAY + "You already have the profession " + ChatColor.DARK_AQUA + newProfession + ChatColor.GRAY + ".", SetResult.FAILURE);
         }
 
-        final float cost = getProfessionChangeCost(configuration);
+        final double cost = getProfessionChangeCost(configuration);
 
         if(!removeCoins(cost)) {
             return new SetMethodReturn(ChatColor.DARK_RED + "You need " + Helpers.formatCoins(cost) + " Coins in your wallet to change your profession to " + newProfession + ".", SetResult.FAILURE);
@@ -71,10 +71,10 @@ public class PlayerData implements ConfigurationSerializable, IPlayerData {
         return new SetMethodReturn("You updated your profession from " + ChatColor.DARK_AQUA + oldProfession + ChatColor.WHITE + " to " + ChatColor.DARK_AQUA + newProfession + ChatColor.WHITE + " for " + ChatColor.GOLD + Helpers.formatCoins(cost) + " Coins" + ChatColor.WHITE + ".", SetResult.SUCCESS);
     }
 
-    public boolean depositCoins(final Float coinsToDeposit) {
+    public boolean depositCoins(final double coinsToDeposit) {
         if(coinsToDeposit > coinsInWallet) {
             coinsInAccount += coinsInWallet;
-            coinsInWallet = 0f;
+            coinsInWallet = 0;
         } else {
             coinsInAccount += coinsToDeposit;
             coinsInWallet -= coinsToDeposit;
@@ -83,10 +83,10 @@ public class PlayerData implements ConfigurationSerializable, IPlayerData {
         return true;
     }
 
-    public boolean withdraw(final Float coinsToWithdraw) {
+    public boolean withdraw(final double coinsToWithdraw) {
         if(coinsToWithdraw > coinsInAccount) {
             coinsInWallet += coinsInAccount;
-            coinsInAccount = 0f;
+            coinsInAccount = 0;
         } else {
             coinsInWallet += coinsToWithdraw;
             coinsInAccount -= coinsToWithdraw;
@@ -95,11 +95,11 @@ public class PlayerData implements ConfigurationSerializable, IPlayerData {
         return true;
     }
 
-    public Float getCoinsInWallet() {
+    public double getCoinsInWallet() {
         return coinsInWallet;
     }
 
-    public Float getCoinsInAccount() {
+    public double getCoinsInAccount() {
         return coinsInAccount;
     }
 
@@ -121,8 +121,8 @@ public class PlayerData implements ConfigurationSerializable, IPlayerData {
      * @throws IllegalArgumentException If a value is missing or invalid.
      */
     public static PlayerData deserialize(Map<String, Object> map) {
-        final float coinsInWallet = readCoins(map, "wallet", "coinsWallet");
-        final float coinsInAccount = readCoins(map, "account", "coinsAccount");
+        final double coinsInWallet = readCoins(map, "wallet", "coinsWallet");
+        final double coinsInAccount = readCoins(map, "account", "coinsAccount");
         final Object profession = map.get("profession");
 
         if (!(profession instanceof String)) {
@@ -136,13 +136,13 @@ public class PlayerData implements ConfigurationSerializable, IPlayerData {
         }
     }
 
-    private static float readCoins(final Map<String, Object> map, final String key, final String oldKey) {
+    private static double readCoins(final Map<String, Object> map, final String key, final String oldKey) {
         final Object value = map.containsKey(key) ? map.get(key) : map.get(oldKey);
 
-        if (!(value instanceof Number) || !Float.isFinite(((Number) value).floatValue())) {
+        if (!(value instanceof Number) || !Double.isFinite(((Number) value).doubleValue())) {
             throw new IllegalArgumentException("'" + key + "' is missing or not a number");
         }
 
-        return ((Number) value).floatValue();
+        return ((Number) value).doubleValue();
     }
 }

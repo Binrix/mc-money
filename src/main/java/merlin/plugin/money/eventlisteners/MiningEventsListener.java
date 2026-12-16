@@ -25,10 +25,10 @@ import java.util.Map;
 
 public class MiningEventsListener implements Listener {
     private final Money plugin;
-    private final Map<Material, Float> blocks;
+    private final Map<Material, Double> blocks;
     private final PlacedBlockTracker placedBlockTracker;
 
-    public MiningEventsListener(Money plugin, Map<Material, Float> blocks) {
+    public MiningEventsListener(Money plugin, Map<Material, Double> blocks) {
         this.plugin = plugin;
         this.blocks = blocks;
         this.placedBlockTracker = new PlacedBlockTracker(plugin);
@@ -55,7 +55,7 @@ public class MiningEventsListener implements Listener {
         PlayerData player = plugin.getPlayerData(breakEventPlayer);
         MoneyConfiguration configuration = plugin.getMoneyConfiguration();
 
-        float coins = blocks.get(block.getType()) * (player.hasProfession(Profession.MINER) ? configuration.baseEfficiency : configuration.wrongJobPenalty);
+        double coins = blocks.get(block.getType()) * (player.hasProfession(Profession.MINER) ? configuration.baseEfficiency : configuration.wrongJobPenalty);
         player.addCoins(coins);
     }
 

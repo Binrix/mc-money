@@ -64,7 +64,7 @@ public class SmithView implements Listener  {
                 Damageable damageMeta = ((Damageable) meta);
                 if(!damageMeta.hasDamage()) continue;
 
-                float totalCost = getCostsForRepair(item, damageMeta);
+                double totalCost = getCostsForRepair(item, damageMeta);
 
                 List<String> loreEntries = new ArrayList<>();
                 loreEntries.add("Repairing costs " + ChatColor.GOLD + Helpers.formatCoins(totalCost) + " Coins.");
@@ -98,7 +98,7 @@ public class SmithView implements Listener  {
         if(item == null) return;
 
         if(item.getItemMeta() instanceof Damageable) {
-            float costsForRepair =  getCostsForRepair(item, ((Damageable) item.getItemMeta()));
+            double costsForRepair =  getCostsForRepair(item, ((Damageable) item.getItemMeta()));
 
             PlayerData playerData = plugin.getPlayerData((Player) player);
             if(playerData.removeCoins(costsForRepair)) {
@@ -125,9 +125,9 @@ public class SmithView implements Listener  {
         return inventory.getHolder() instanceof SmithInventoryHolder;
     }
 
-    private float getCostsForRepair(ItemStack item, Damageable damageable) {
-        float calcFactorBasis = 1f;
-        float calcFactor = calcFactorBasis + ((float)item.getType().getMaxDurability() / 1000f);
+    private double getCostsForRepair(ItemStack item, Damageable damageable) {
+        double calcFactorBasis = 1;
+        double calcFactor = calcFactorBasis + ((double)item.getType().getMaxDurability() / 1000);
 
         return  calcFactor * damageable.getDamage();
     }

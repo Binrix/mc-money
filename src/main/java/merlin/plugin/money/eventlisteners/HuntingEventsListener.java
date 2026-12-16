@@ -15,9 +15,9 @@ import java.util.Map;
 
 public class HuntingEventsListener implements Listener {
     private final Money plugin;
-    private final Map<EntityType, Float> entities;
+    private final Map<EntityType, Double> entities;
 
-    public HuntingEventsListener(Money plugin, Map<EntityType, Float> entities) {
+    public HuntingEventsListener(Money plugin, Map<EntityType, Double> entities) {
         this.plugin = plugin;
         this.entities = entities;
     }
@@ -25,7 +25,7 @@ public class HuntingEventsListener implements Listener {
     @EventHandler
     public void onEntityDeath(EntityDeathEvent event) {
         final LivingEntity entity = event.getEntity();
-        final Float value = entities.get(entity.getType());
+        final Double value = entities.get(entity.getType());
 
         // getKiller() also counts kills with a bow, a trident or other projectiles.
         final Player killer = entity.getKiller();

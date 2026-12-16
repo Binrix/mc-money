@@ -12,13 +12,13 @@ public interface IPlayerData {
      * @param coinsToRemove The amount of coins to be removed.
      * @return True on success, otherwise false.
      */
-    boolean removeCoins(final Float coinsToRemove);
+    boolean removeCoins(final double coinsToRemove);
 
     /**
      * Adds an amount of coins to the player.
      * @param coinsToAdd The amount of coins to be added.
      */
-    void addCoins(final Float coinsToAdd);
+    void addCoins(final double coinsToAdd);
 
     /**
      * Removes the coins from the players wallet.
@@ -37,7 +37,7 @@ public interface IPlayerData {
      * @param configuration The configuration holding the fees.
      * @return The cost in coins, paid from the wallet.
      */
-    float getProfessionChangeCost(final MoneyConfiguration configuration);
+    double getProfessionChangeCost(final MoneyConfiguration configuration);
 
     /**
      * Sets a profession for the player and takes the fee from the wallet.
@@ -52,26 +52,26 @@ public interface IPlayerData {
      * @param coinsToDeposit The amount of coins to be deposited.
      * @return True on success, otherwise false.
      */
-    boolean depositCoins(final Float coinsToDeposit);
+    boolean depositCoins(final double coinsToDeposit);
 
     /**
      * Removes an amount of coins from the account and adds it to the wallet of the player.
      * @param coinsToWithdraw The coins to be withdrawn.
      * @return True on success, otherwise false.
      */
-    boolean withdraw(final Float coinsToWithdraw);
+    boolean withdraw(final double coinsToWithdraw);
 
     /**
      * Returns the amount of coins in the wallet of the player.
      * @return The amount of coins in the wallet.
      */
-    Float getCoinsInWallet();
+    double getCoinsInWallet();
 
     /**
      * Returns the amount of coins in the account of the player.
      * @return The amount of coins in the account.
      */
-    Float getCoinsInAccount();
+    double getCoinsInAccount();
 
     /**
      * Evaluates if the player has the given profession.

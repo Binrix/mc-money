@@ -81,7 +81,7 @@ public class BankerView  implements Listener {
     private void withdraw(final Player player) {
         try {
             final PlayerData playerData = plugin.getPlayerData(player);
-            final float coinsToWithdraw = 500f;
+            final double coinsToWithdraw = 500;
 
             if(playerData.withdraw(coinsToWithdraw)) {
                 player.sendMessage("You have withdrawn Coins");
@@ -94,7 +94,7 @@ public class BankerView  implements Listener {
     private void depositCoins(final Player player) {
         try {
             final PlayerData playerData = plugin.getPlayerData(player);
-            final Float coinsToDeposit = playerData.getCoinsInWallet();
+            final double coinsToDeposit = playerData.getCoinsInWallet();
             if(playerData.depositCoins(coinsToDeposit)) {
                 player.sendMessage("You deposit " + ChatColor.GOLD + Helpers.formatCoins(coinsToDeposit) + " Coins");
             };

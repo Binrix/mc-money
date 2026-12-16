@@ -12,12 +12,12 @@ public class MoneyConfiguration implements ConfigurationSerializable {
     public static final String SECTION = "config";
 
     /** Share of the coins a player gets for work outside of their profession, from 0 to 1. */
-    public final Float wrongJobPenalty;
-    public final Float costsForChangingJob;
-    public final Float costsForApplyingFirstTime;
-    public final Float baseEfficiency;
+    public final double wrongJobPenalty;
+    public final double costsForChangingJob;
+    public final double costsForApplyingFirstTime;
+    public final double baseEfficiency;
 
-    public MoneyConfiguration(final Float wrongJobPenalty, final Float costsForChangingJob, final Float costsForApplyingFirstTime, final Float baseEfficiency) {
+    public MoneyConfiguration(final double wrongJobPenalty, final double costsForChangingJob, final double costsForApplyingFirstTime, final double baseEfficiency) {
         this.wrongJobPenalty = wrongJobPenalty;
         this.costsForChangingJob = costsForChangingJob;
         this.costsForApplyingFirstTime = costsForApplyingFirstTime;
@@ -25,7 +25,7 @@ public class MoneyConfiguration implements ConfigurationSerializable {
     }
 
     public MoneyConfiguration() {
-        this(0.6f, 10_000f, 500f, 1f);
+        this(0.6, 10_000, 500, 1);
     }
 
     /**
@@ -54,13 +54,13 @@ public class MoneyConfiguration implements ConfigurationSerializable {
         final MoneyConfiguration defaults = new MoneyConfiguration();
 
         return new MoneyConfiguration(
-                read(values, "wrongJobPenalty", defaults.wrongJobPenalty, 1f, logger),
-                read(values, "costsForChangingJob", defaults.costsForChangingJob, Float.MAX_VALUE, logger),
-                read(values, "costsForApplyingFirstTime", defaults.costsForApplyingFirstTime, Float.MAX_VALUE, logger),
-                read(values, "baseEfficiency", defaults.baseEfficiency, Float.MAX_VALUE, logger));
+                read(values, "wrongJobPenalty", defaults.wrongJobPenalty, 1, logger),
+                read(values, "costsForChangingJob", defaults.costsForChangingJob, Double.MAX_VALUE, logger),
+                read(values, "costsForApplyingFirstTime", defaults.costsForApplyingFirstTime, Double.MAX_VALUE, logger),
+                read(values, "baseEfficiency", defaults.baseEfficiency, Double.MAX_VALUE, logger));
     }
 
-    private static float read(final Map<String, ?> values, final String key, final float defaultValue, final float max, final Logger logger) {
+    private static double read(final Map<String, ?> values, final String key, final double defaultValue, final double max, final Logger logger) {
         final Object value = values.get(key);
 
         if (value == null) {
@@ -68,9 +68,9 @@ public class MoneyConfiguration implements ConfigurationSerializable {
         }
 
         if (value instanceof Number) {
-            final float number = ((Number) value).floatValue();
+            final double number = ((Number) value).doubleValue();
 
-            if (Float.isFinite(number) && number >= 0 && number <= max) {
+            if (Double.isFinite(number) && number >= 0 && number <= max) {
                 return number;
             }
         }
