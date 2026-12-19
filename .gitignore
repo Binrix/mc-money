@@ -45,3 +45,7 @@ build/
 
 # Local test server of "gradlew runServer"
 run/
+
+# Spigot test server and BuildTools (see .buildtools/)
+.buildtools/
+run-spigot/

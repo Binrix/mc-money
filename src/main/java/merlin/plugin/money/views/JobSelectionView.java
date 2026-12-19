@@ -1,118 +1,78 @@
 package merlin.plugin.money.views;
 
-import merlin.plugin.money.Helpers;
 import merlin.plugin.money.Money;
-import merlin.plugin.money.SetMethodReturn;
-import merlin.plugin.money.SetResult;
-import merlin.plugin.money.configuration.MoneyConfiguration;
+import merlin.plugin.money.dialogs.DialogPage;
+import merlin.plugin.money.dialogs.NpcDialog;
 import merlin.plugin.money.player.PlayerData;
 import merlin.plugin.money.player.Profession;
-import org.bukkit.Bukkit;
-import org.bukkit.Material;
-import org.bukkit.entity.HumanEntity;
+import merlin.plugin.money.player.ProfessionService;
+import net.md_5.bungee.api.ChatColor;
+import org.bukkit.Location;
+import org.bukkit.Sound;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryDragEvent;
-import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
-import java.util.Arrays;
+import java.util.List;
 
-public class JobSelectionView implements Listener {
-    private final Inventory inventory;
-    private final Money money;
+import static merlin.plugin.money.dialogs.DialogText.join;
+import static merlin.plugin.money.dialogs.DialogText.sprite;
+import static merlin.plugin.money.dialogs.DialogText.text;
 
-    public JobSelectionView(final Money money) {
-        inventory = Bukkit.createInventory(null, 9, "Profession");
-        this.money = money;
+/**
+ * Where players choose their profession. A click chooses one to look at; its button then applies it for a fee.
+ */
+public class JobSelectionView extends NpcDialog<JobSelectionView.Session> {
+    static final class Session extends NpcDialog.Session {
+        private Profession selected;
+
+        private Session(final Player player, final Location npc, final Profession selected) {
+            super(player, npc);
+            this.selected = selected;
+        }
     }
 
-    public void initializeItems() {
-        final MoneyConfiguration configuration = money.getMoneyConfiguration();
-        inventory.setItem(0, createItem(Material.OAK_SIGN, "INFO", "If you don't have a profession the fee will be " + Helpers.formatCoins(configuration.costsForApplyingFirstTime) + " Coins.", "Otherwise you have to pay " + Helpers.formatCoins(configuration.costsForChangingJob) + " Coins to change your profession."));
-        inventory.setItem(1, createItem(Material.NETHERITE_PICKAXE, Profession.MINER.name(), "§aEarn money by farming ores."));
-        inventory.setItem(2, createItem(Material.NETHERITE_HOE, Profession.FARMER.name(), "§aEarn money by harvesting."));
+    private final ProfessionService professions;
+
+    public JobSelectionView(final Money plugin) {
+        super(plugin, "profession", "Profession", List.of());
+        this.professions = new ProfessionService(plugin);
     }
 
-    private ItemStack createItem(final Material material, final String name, final String... lore) {
-        final ItemStack item = new ItemStack(material, 1);
-        final ItemMeta meta = item.getItemMeta();
+    @Override
+    protected Session createSession(final Player player, final Location npc) {
+        final Profession current = plugin.getPlayerData(player).getProfession();
+        return new Session(player, npc, current != Profession.NONE ? current : Profession.choosable().get(0));
+    }
 
-        if(meta != null) {
-            meta.setDisplayName(name);
-            meta.setLore(Arrays.asList(lore));
-            item.setItemMeta(meta);
+    @Override
+    protected void render(final Session session, final DialogPage page) {
+        final Player player = session.getPlayer();
+        final PlayerData playerData = plugin.getPlayerData(player);
+        final Profession current = playerData.getProfession();
+        final double wallet = playerData.getCoinsInWallet();
+        final double cost = playerData.getProfessionChangeCost(plugin.getMoneyConfiguration());
+        final List<Profession> choosable = Profession.choosable();
+
+        page.line(walletLine(session));
+        page.line(ChatColor.GRAY + "Your profession: " + ChatColor.DARK_AQUA + (current == Profession.NONE ? "none" : current.getDisplayName()));
+        page.columns(choosable.size());
+
+        // Like in the smith's shop, the chosen profession is marked by its color alone.
+        for (Profession profession : choosable) {
+            final ChatColor color = profession == session.selected ? ChatColor.YELLOW : ChatColor.WHITE;
+            page.button(join(sprite(profession.getIcon()), text(" " + profession.getDisplayName(), color)),
+                    text(profession.getDescription(), ChatColor.GRAY), () -> session.selected = profession);
         }
 
-        return item;
-    }
+        final Profession selected = session.selected;
+        page.item(new ItemStack(selected.getIcon()), join(text(selected.getDisplayName(), ChatColor.WHITE),
+                text("\n" + selected.getDescription(), ChatColor.GRAY),
+                text(selected == current ? "\nThis is your profession." : "", ChatColor.GREEN)));
 
-    public void openJobSelectionView(final HumanEntity entity) {
-        initializeItems();
-        entity.openInventory(inventory);
-    }
-
-    @EventHandler
-    public void onInventoryClick(final InventoryClickEvent clickEvent) {
-        if(!clickEvent.getInventory().equals(inventory)) return;
-
-        clickEvent.setCancelled(true);
-
-        final ItemStack clickedItem = clickEvent.getCurrentItem();
-
-        if(clickedItem == null || clickedItem.getType().isAir()) return;
-
-        final Profession profession = getProfessionOfItem(clickedItem);
-
-        if(profession == null) return;
-
-        final Player player = (Player)clickEvent.getWhoClicked();
-
-        changeProfession(player, profession);
-
-        player.closeInventory();
-    }
-
-    private Profession getProfessionOfItem(final ItemStack item) {
-        final ItemMeta meta = item.getItemMeta();
-
-        if(meta == null) return null;
-
-        for(Profession profession : Profession.values()) {
-            if(profession != Profession.NONE && profession.name().equals(meta.getDisplayName())) {
-                return profession;
-            }
-        }
-
-        return null;
-    }
-
-    private void changeProfession(final Player player, final Profession profession) {
-        final PlayerData playerData = money.getPlayerData(player);
-
-        final SetMethodReturn result = playerData.setProfession(profession, money.getMoneyConfiguration());
-        player.sendMessage(result.message);
-
-        if(result.result != SetResult.SUCCESS) return;
-
-        final ItemStack jobLabel = new ItemStack(Material.NAME_TAG, 1);
-        final ItemMeta jobLabelMeta = jobLabel.getItemMeta();
-
-        if(jobLabelMeta != null) {
-            jobLabelMeta.setDisplayName("Your profession: " + profession);
-            jobLabel.setItemMeta(jobLabelMeta);
-        }
-
-        player.getInventory().addItem(jobLabel);
-    }
-
-    @EventHandler
-    public void onInventoryClick(final InventoryDragEvent dragEvent) {
-        if(dragEvent.getInventory().equals(inventory)) {
-            dragEvent.setCancelled(true);
+        if (selected != current) {
+            page.button(join(text("Choose " + selected.getDisplayName() + " · ", ChatColor.GREEN), price(session, cost, wallet)),
+                    text(current == Profession.NONE ? "Fee for your first profession" : "Fee for changing your profession", ChatColor.GRAY),
+                    () -> report(session, professions.choose(player, selected), Sound.ENTITY_PLAYER_LEVELUP));
         }
     }
 }

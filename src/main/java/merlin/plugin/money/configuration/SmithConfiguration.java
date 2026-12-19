@@ -1,7 +1,7 @@
 package merlin.plugin.money.configuration;
 
 import merlin.plugin.money.Money;
-import merlin.plugin.money.views.SmithLayout;
+import merlin.plugin.money.views.SmithCatalog;
 import merlin.plugin.money.views.SmithPricing;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -33,7 +33,7 @@ public class SmithConfiguration {
     public static SmithConfiguration defaults() {
         final Map<Material, Double> offers = new EnumMap<>(Material.class);
 
-        for (Material material : SmithLayout.shopGrid()) {
+        for (Material material : SmithCatalog.items()) {
             if (!material.name().startsWith("NETHERITE_")) {
                 offers.put(material, SmithPricing.defaultPrice(material));
             }
@@ -59,7 +59,7 @@ public class SmithConfiguration {
             final Material material = Material.matchMaterial(name);
             final Object value = section.get(name);
 
-            if (material == null || SmithLayout.offerSlot(material) < 0) {
+            if (material == null || !SmithCatalog.contains(material)) {
                 logger.warning("Skipped '" + name + "' in " + OFFERS_SECTION + ": the smith sells only swords, pickaxes, axes, shovels and armor of iron, gold, diamond or netherite.");
                 continue;
             }

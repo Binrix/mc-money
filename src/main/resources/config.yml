@@ -56,3 +56,14 @@ smith:
     DIAMOND_LEGGINGS: 930
     DIAMOND_BOOTS: 770
     # NETHERITE_PICKAXE: 7690
+
+# The plugin's resource pack (coin icon). The plugin serves it itself over HTTP on this port and offers it to players
+# when they join; the port must be reachable for players, so open it in a firewall if needed.
+# host: address players download it from; empty uses the address they joined the server with.
+# required: true kicks players who decline it. Players without the pack see a gold nugget instead of the coin.
+resource-pack:
+  enabled: true
+  port: 8174
+  host: ''
+  required: false
+  prompt: 'Shows the coin icon of the shops.'

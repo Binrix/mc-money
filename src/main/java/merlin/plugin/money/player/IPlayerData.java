@@ -48,18 +48,18 @@ public interface IPlayerData {
     SetMethodReturn setProfession(final Profession newProfession, final MoneyConfiguration configuration);
 
     /**
-     * Adds an amount of coins to the account and removes it from the wallet.
+     * Moves coins from the wallet to the account, at most what the wallet holds.
      * @param coinsToDeposit The amount of coins to be deposited.
-     * @return True on success, otherwise false.
+     * @return The coins that were moved; 0 for an amount of 0 or less.
      */
-    boolean depositCoins(final double coinsToDeposit);
+    double depositCoins(final double coinsToDeposit);
 
     /**
-     * Removes an amount of coins from the account and adds it to the wallet of the player.
+     * Moves coins from the account to the wallet, at most what the account holds.
      * @param coinsToWithdraw The coins to be withdrawn.
-     * @return True on success, otherwise false.
+     * @return The coins that were moved; 0 for an amount of 0 or less.
      */
-    boolean withdraw(final double coinsToWithdraw);
+    double withdraw(final double coinsToWithdraw);
 
     /**
      * Returns the amount of coins in the wallet of the player.

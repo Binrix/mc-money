@@ -1,6 +1,7 @@
 package merlin.plugin.money.eventlisteners;
 
 import merlin.plugin.money.Money;
+import merlin.plugin.money.dialogs.NpcDialog;
 import merlin.plugin.money.npcs.NPCType;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
@@ -43,12 +44,10 @@ public class PlayerEventsListener implements Listener {
 
         if(data.has(key, PersistentDataType.STRING)) {
             NPCType type = NPCType.valueOf(data.get(key, PersistentDataType.STRING).toUpperCase());
-            if(type.equals(NPCType.PROFESSION)) {
-                plugin.getJobSelectionView().openJobSelectionView(player);
-            } else if(type.equals(NPCType.BANKER)) {
-                plugin.getBankerView().openBankerView(player);
-            } else if(type.equals(NPCType.SMITH)) {
-                plugin.getSmithView().openSmithView(player);
+            NpcDialog<?> dialog = plugin.getNpcDialog(type);
+
+            if(dialog != null) {
+                dialog.open(player, clickedEntity.getLocation());
             }
 
             event.setCancelled(true);

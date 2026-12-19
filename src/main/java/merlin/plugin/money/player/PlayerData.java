@@ -71,28 +71,24 @@ public class PlayerData implements ConfigurationSerializable, IPlayerData {
         return new SetMethodReturn("You updated your profession from " + ChatColor.DARK_AQUA + oldProfession + ChatColor.WHITE + " to " + ChatColor.DARK_AQUA + newProfession + ChatColor.WHITE + " for " + ChatColor.GOLD + Helpers.formatCoins(cost) + " Coins" + ChatColor.WHITE + ".", SetResult.SUCCESS);
     }
 
-    public boolean depositCoins(final double coinsToDeposit) {
-        if(coinsToDeposit > coinsInWallet) {
-            coinsInAccount += coinsInWallet;
-            coinsInWallet = 0;
-        } else {
-            coinsInAccount += coinsToDeposit;
-            coinsInWallet -= coinsToDeposit;
-        }
+    public double depositCoins(final double coinsToDeposit) {
+        // Also catches NaN, which would spoil both amounts.
+        if (!(coinsToDeposit > 0)) return 0;
 
-        return true;
+        final double moved = Math.min(coinsToDeposit, coinsInWallet);
+        coinsInWallet -= moved;
+        coinsInAccount += moved;
+        return moved;
     }
 
-    public boolean withdraw(final double coinsToWithdraw) {
-        if(coinsToWithdraw > coinsInAccount) {
-            coinsInWallet += coinsInAccount;
-            coinsInAccount = 0;
-        } else {
-            coinsInWallet += coinsToWithdraw;
-            coinsInAccount -= coinsToWithdraw;
-        }
+    public double withdraw(final double coinsToWithdraw) {
+        // Also catches NaN, which would spoil both amounts.
+        if (!(coinsToWithdraw > 0)) return 0;
 
-        return true;
+        final double moved = Math.min(coinsToWithdraw, coinsInAccount);
+        coinsInAccount -= moved;
+        coinsInWallet += moved;
+        return moved;
     }
 
     public double getCoinsInWallet() {

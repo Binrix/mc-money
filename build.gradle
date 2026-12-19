@@ -1,6 +1,10 @@
 // gradlew build      -> plugin jar in build/libs
 // gradlew runServer  -> builds the plugin and starts a Paper test server with it in run/
 //                       (the first start downloads Paper and stops until eula=true is set in run/eula.txt)
+// gradlew runSpigot  -> builds the plugin and starts a Spigot test server with it in run-spigot/, like the real server
+//                       (build the server once with BuildTools in .buildtools/:
+//                        java -jar BuildTools.jar --rev <minecraftVersion> --output-dir ../run-spigot;
+//                        the first start stops until eula=true is set in run-spigot/eula.txt)
 plugins {
 	id 'java'
 	id 'xyz.jpenilla.run-paper' version '3.1.0'
@@ -27,6 +31,16 @@ tasks.withType(JavaCompile).configureEach {
 	options.release = 25
 }
 
+// The resource pack the plugin sends to players (coin icon), zipped from src/main/resourcepack into the plugin jar.
+// Same files give the same bytes, so its SHA-1 changes only when the pack does and clients download it only then.
+def resourcePackZip = tasks.register('resourcePackZip', Zip) {
+	from 'src/main/resourcepack'
+	archiveFileName = 'resourcepack.zip'
+	destinationDirectory = layout.buildDirectory.dir('resourcepack')
+	preserveFileTimestamps = false
+	reproducibleFileOrder = true
+}
+
 processResources {
 	// plugin.yml takes its version and api-version from here.
 	inputs.property 'version', project.version
@@ -35,8 +49,39 @@ processResources {
 	filesMatching('plugin.yml') {
 		expand project: project, minecraftVersion: minecraftVersion
 	}
+	from resourcePackZip
 }
 
 tasks.named('runServer') {
 	minecraftVersion(providers.gradleProperty('minecraftVersion').get())
+}
+
+tasks.register('runSpigot', JavaExec) {
+	group = 'run spigot'
+	description = 'Builds the plugin and starts the Spigot test server in run-spigot/ with it.'
+	dependsOn tasks.named('jar')
+
+	def serverDir = file('run-spigot')
+	// BuildTools names the jar after the exact version it built, such as spigot-26.4.1.jar.
+	def serverJars = fileTree(serverDir) { include 'spigot-*.jar' }
+	workingDir = serverDir
+	classpath = serverJars
+	standardInput = System.in
+	args 'nogui'
+
+	doFirst {
+		if (serverJars.files.size() != 1) {
+			throw new GradleException("run-spigot/ needs exactly one spigot-*.jar, but has ${serverJars.files.size()}: build it with BuildTools, see the top of build.gradle.")
+		}
+
+		def serverJar = serverJars.singleFile
+
+		copy {
+			from tasks.named('jar')
+			into new File(serverDir, 'plugins')
+		}
+
+		// Spigot's jar starts through the main class in its manifest.
+		mainClass = new java.util.jar.JarFile(serverJar).withCloseable { it.manifest.mainAttributes.getValue('Main-Class') }
+	}
 }

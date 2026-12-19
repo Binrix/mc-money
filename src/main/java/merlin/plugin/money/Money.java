@@ -4,11 +4,14 @@ import merlin.plugin.money.commands.CoinsCommand;
 import merlin.plugin.money.commands.Permissions;
 import merlin.plugin.money.configuration.MoneyConfiguration;
 import merlin.plugin.money.configuration.SmithConfiguration;
+import merlin.plugin.money.dialogs.NpcDialog;
 import merlin.plugin.money.eventlisteners.HuntingEventsListener;
 import merlin.plugin.money.eventlisteners.MiningEventsListener;
 import merlin.plugin.money.eventlisteners.PlayerEventsListener;
+import merlin.plugin.money.npcs.NPCType;
 import merlin.plugin.money.player.PlayerData;
 import merlin.plugin.money.player.PlayerDataStore;
+import merlin.plugin.money.resourcepack.ResourcePackService;
 import merlin.plugin.money.views.BankerView;
 import merlin.plugin.money.views.JobSelectionView;
 import merlin.plugin.money.views.SmithView;
@@ -23,6 +26,7 @@ import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitRunnable;
 
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -39,9 +43,12 @@ public final class Money extends JavaPlugin {
     private MoneyConfiguration moneyConfiguration = new MoneyConfiguration();
     private SmithConfiguration smithConfiguration = SmithConfiguration.defaults();
     private final PlayerDataStore playerDataStore = new PlayerDataStore(this);
-    private final JobSelectionView jobSelectionView = new JobSelectionView(this);
-    private final BankerView bankerView = new BankerView(this);
-    private final SmithView smithView = new SmithView(this);
+    /** The window of each kind of NPC; a new kind of NPC needs only its dialog here. */
+    private final Map<NPCType, NpcDialog<?>> npcDialogs = new EnumMap<>(Map.of(
+            NPCType.PROFESSION, new JobSelectionView(this),
+            NPCType.BANKER, new BankerView(this),
+            NPCType.SMITH, new SmithView(this)));
+    private final ResourcePackService resourcePack = new ResourcePackService(this);
 
     @Override
     public void onEnable() {
@@ -58,9 +65,12 @@ public final class Money extends JavaPlugin {
         pm.registerEvents(new HuntingEventsListener(this, entities), this);
         pm.registerEvents(new PlayerEventsListener(this), this);
 
-        pm.registerEvents(jobSelectionView, this);
-        pm.registerEvents(bankerView, this);
-        pm.registerEvents(smithView, this);
+        for (NpcDialog<?> dialog : npcDialogs.values()) {
+            pm.registerEvents(dialog, this);
+        }
+
+        pm.registerEvents(resourcePack, this);
+        resourcePack.start();
 
         PluginCommand coinsCommand = this.getCommand("coins");
         if (coinsCommand != null) {
@@ -79,18 +89,19 @@ public final class Money extends JavaPlugin {
         }.runTaskTimer(this, 1200L * 5, 1200L * 5);
     }
 
-    public JobSelectionView getJobSelectionView() {
-        return jobSelectionView;
+    /**
+     * @return the window of that kind of NPC, or null if it has none
+     */
+    public NpcDialog<?> getNpcDialog(final NPCType type) {
+        return npcDialogs.get(type);
     }
-    public BankerView getBankerView() {
-        return bankerView;
-    }
-    public SmithView getSmithView() {
-        return smithView;
+    public ResourcePackService getResourcePack() {
+        return resourcePack;
     }
 
     @Override
     public void onDisable() {
+        resourcePack.stop();
         playerDataStore.save();
     }
 
@@ -100,6 +111,9 @@ public final class Money extends JavaPlugin {
     public void reloadSettings() {
         reloadConfig();
         loadSettings();
+        // Restarted, so that a changed port or host applies; players who loaded the pack keep it.
+        resourcePack.stop();
+        resourcePack.start();
     }
 
     /**
