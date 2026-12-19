@@ -1,4 +1,4 @@
-// gradlew build      -> plugin jar in build/libs
+// gradlew build      -> plugin jar in build/libs (version 1.0-SNAPSHOT, or with -PpluginVersion=1.0 that version)
 // gradlew runServer  -> builds the plugin and starts a Paper test server with it in run/
 //                       (the first start downloads Paper and stops until eula=true is set in run/eula.txt)
 // gradlew runSpigot  -> builds the plugin and starts a Spigot test server with it in run-spigot/, like the real server
@@ -11,7 +11,8 @@ plugins {
 }
 
 group = 'merlin.plugin'
-version = '1.0-SNAPSHOT'
+// Builds from a tag such as v1.0 set the version: gradlew build -PpluginVersion=1.0
+version = providers.gradleProperty('pluginVersion').getOrElse('1.0-SNAPSHOT')
 
 repositories {
 	mavenCentral()

@@ -1,20 +1,24 @@
-# Builds the plugin on every push to main, merges included, and publishes the jar as the release "latest":
-# https://github.com/Binrix/mc-money/releases/latest/download/money.jar always gives the newest build.
+# Builds the plugin and publishes the jar as a release:
+# - every push to main, merges included, replaces the release "latest";
+#   https://github.com/Binrix/mc-money/releases/latest/download/money.jar always gives the newest build.
+# - every tag such as v1.0 gets a release of its own that stays, with the jar money-1.0.jar of version 1.0:
+#   git tag v1.0 && git push origin v1.0
 name: Build plugin
 
 on:
   push:
     branches: [main]
+    tags: ['v*']
   # Allows starting a build by hand under Actions > Build plugin > Run workflow.
   workflow_dispatch:
 
 permissions:
-  # Needed to replace the release.
+  # Needed to create and replace releases.
   contents: write
 
 concurrency:
-  # One build at a time, so that two pushes don't replace the release at once; a newer one waits.
-  group: build-main
+  # One build per branch or tag at a time, so that two pushes don't replace the release at once; a newer one waits.
+  group: build-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -22,6 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # All commits and tags, for the notes of a version: the commits since the previous version.
+          fetch-depth: 0
 
       # Gradle runs on it, and build.gradle compiles for Java 25.
       - uses: actions/setup-java@v6
@@ -31,20 +38,58 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Build version ${{ github.ref_name }}
+        if: github.ref_type == 'tag'
+        run: ./gradlew build -PpluginVersion="${GITHUB_REF_NAME#v}"
+
       - name: Build
+        if: github.ref_type != 'tag'
         run: ./gradlew build
 
-      # build/libs holds one jar, named after the version; a fixed name keeps the download link the same.
+      # build/libs holds one jar, named after the version; a fixed name keeps the download link of "latest" the same.
       - name: Name the jar
-        run: cp build/libs/money-*.jar money.jar
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "JAR=money-${GITHUB_REF_NAME#v}.jar" >> "$GITHUB_ENV"
+            cp build/libs/money-*.jar "money-${GITHUB_REF_NAME#v}.jar"
+          else
+            echo "JAR=money.jar" >> "$GITHUB_ENV"
+            cp build/libs/money-*.jar money.jar
+          fi
 
       - name: Publish as release "latest"
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest money.jar \
+          gh release create latest "$JAR" \
             --target "$GITHUB_SHA" \
             --title "Latest build" \
             --latest \
-            --notes "Built from ${GITHUB_SHA::7}: $(git log -1 --format=%s)"
+            --notes "Newest build of main, from ${GITHUB_SHA::7}: $(git log -1 --format=%s)"
+
+      # The version stays beside "latest", which keeps the latest link; a rerun replaces only the jar.
+      - name: Publish as release ${{ github.ref_name }}
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$JAR" --clobber
+            exit 0
+          fi
+
+          previous=$(git tag --list 'v*' --sort=-v:refname --merged "$GITHUB_SHA" | grep -vx "$GITHUB_REF_NAME" | head -n 1)
+
+          if [ -n "$previous" ]; then
+            notes="Changes since $previous:"$'\n\n'"$(git log --no-merges --format='- %s' "$previous..$GITHUB_SHA")"
+          else
+            notes="First version."
+          fi
+
+          gh release create "$GITHUB_REF_NAME" "$JAR" \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --latest=false \
+            --notes "$notes"
