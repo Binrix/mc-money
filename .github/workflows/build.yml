@@ -1,0 +1,50 @@
+# Builds the plugin on every push to main, merges included, and publishes the jar as the release "latest":
+# https://github.com/Binrix/mc-money/releases/latest/download/money.jar always gives the newest build.
+name: Build plugin
+
+on:
+  push:
+    branches: [main]
+  # Allows starting a build by hand under Actions > Build plugin > Run workflow.
+  workflow_dispatch:
+
+permissions:
+  # Needed to replace the release.
+  contents: write
+
+concurrency:
+  # One build at a time, so that two pushes don't replace the release at once; a newer one waits.
+  group: build-main
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Gradle runs on it, and build.gradle compiles for Java 25.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build
+        run: ./gradlew build
+
+      # build/libs holds one jar, named after the version; a fixed name keeps the download link the same.
+      - name: Name the jar
+        run: cp build/libs/money-*.jar money.jar
+
+      - name: Publish as release "latest"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest money.jar \
+            --target "$GITHUB_SHA" \
+            --title "Latest build" \
+            --latest \
+            --notes "Built from ${GITHUB_SHA::7}: $(git log -1 --format=%s)"
